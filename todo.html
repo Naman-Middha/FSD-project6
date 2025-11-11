@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>To-Do List — Simple App</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --muted:#9aa6b2;
+      --accent:#4ade80;
+      --danger:#ff6b6b;
+      --glass: rgba(255,255,255,0.03);
+      --radius:12px;
+      --gap:12px;
+      --maxwidth:780px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:18px;background:linear-gradient(180deg,#041024 0%, #071227 100%);font-family:Inter,system-ui,Segoe UI,Roboto,Arial;color:#e6eef8;
+      display:flex;justify-content:center;
+    }
+    .app{
+      width:100%;max-width:var(--maxwidth);padding:20px;border-radius:16px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));box-shadow:0 8px 40px rgba(2,6,23,0.6);
+    }
+    header{display:flex;align-items:center;gap:12px}
+    h1{font-size:18px;margin:0}
+    .subtitle{color:var(--muted);font-size:13px;margin-left:auto}
+    .card{margin-top:18px;background:var(--card);padding:16px;border-radius:var(--radius);backdrop-filter: blur(6px);box-shadow: 0 6px 18px rgba(2,6,23,0.5)}
+    .input-row{display:flex;gap:10px;align-items:center}
+    input[type="text"]{
+      flex:1;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;font-size:15px;
+    }
+    button.primary{padding:10px 14px;border-radius:10px;border:0;background:linear-gradient(90deg,#0ea5a0,var(--accent));color:#042017;font-weight:700;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted);padding:8px 10px;border-radius:10px;cursor:pointer}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+    .filters{display:flex;gap:6px}
+    .filter-btn{padding:6px 10px;border-radius:8px;background:var(--glass);border:1px solid rgba(255,255,255,0.03);cursor:pointer;color:var(--muted)}
+    .filter-btn.active{background:linear-gradient(90deg,var(--accent),#22c55e);color:#052018;border:none;font-weight:700}
+    .search{margin-left:auto;display:flex;gap:8px;align-items:center}
+    .search input{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit}
+    .list{margin-top:14px;display:flex;flex-direction:column;gap:8px;min-height:120px}
+    .task{
+      display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:linear-gradient(180deg, rgba(0,0,0,0.18), rgba(255,255,255,0.01));transition:transform .18s ease,box-shadow .18s ease;user-select:none;
+    }
+    .task.dragging{opacity:0.6;transform:scale(.995);box-shadow:0 12px 30px rgba(2,6,23,0.45)}
+    .checkbox{width:18px;height:18px;border-radius:6px;border:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .checkbox.checked{background:linear-gradient(90deg,var(--accent),#16a34a);border:none;color:#052018}
+    .task-title{flex:1;white-space:pre-wrap;word-break:break-word}
+    .task-title.done{opacity:0.6;text-decoration:line-through}
+    .task-actions{display:flex;gap:8px;align-items:center}
+    .small-btn{background:transparent;border:0;color:var(--muted);cursor:pointer;padding:6px;border-radius:8px}
+    .small-btn:hover{color:#fff}
+    .meta{font-size:12px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;align-items:center}
+    .empty{color:var(--muted);text-align:center;padding:22px;border-radius:10px;background:rgba(255,255,255,0.01)}
+    /* edit input */
+    .edit-input{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;width:100%}
+    /* small responsive */
+    @media (max-width:560px){ .subtitle{display:none}.search{width:100%} .input-row{flex-direction:column;align-items:stretch} .search{margin-left:0} }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="To-do list application">
+    <header>
+      <h1>To-Do List</h1>
+      <div class="subtitle">Add tasks, mark done, reorder — saved locally</div>
+    </header>
+
+    <div class="card" role="region" aria-label="To-do controls">
+      <div class="input-row" aria-hidden="false">
+        <input id="newTaskInput" type="text" placeholder="What do you want to do today? (press Enter to add)" aria-label="New task">
+        <button id="addBtn" class="primary" aria-label="Add task">Add</button>
+        <button id="clearAllBtn" class="ghost" aria-label="Clear all tasks">Clear All</button>
+      </div>
+
+      <div class="controls" role="toolbar" aria-label="Filters and search">
+        <div class="filters" role="tablist" aria-label="Filter tasks">
+          <button class="filter-btn active" data-filter="all">All</button>
+          <button class="filter-btn" data-filter="active">Active</button>
+          <button class="filter-btn" data-filter="completed">Completed</button>
+        </div>
+
+        <div class="search" aria-hidden="false">
+          <input id="searchInput" type="text" placeholder="Search tasks" aria-label="Search tasks">
+          <button id="clearSearch" class="ghost" title="Clear search">✖</button>
+        </div>
+      </div>
+
+      <div id="list" class="list" aria-live="polite" aria-label="Task list"></div>
+
+      <div class="meta">
+        <div id="countText">0 tasks</div>
+        <div>
+          <button id="exportBtn" class="ghost" title="Export tasks">Export</button>
+          <button id="importBtn" class="ghost" title="Import tasks">Import</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Data model ----------
+    const STORAGE_KEY = 'todo_app_tasks_v1';
+    let tasks = []; // {id, title, done, created}
+    let dragSrcEl = null;
+
+    // ---------- DOM ----------
+    const newTaskInput = document.getElementById('newTaskInput');
+    const addBtn = document.getElementById('addBtn');
+    const clearAllBtn = document.getElementById('clearAllBtn');
+    const listEl = document.getElementById('list');
+    const filters = document.querySelectorAll('.filter-btn');
+    const searchInput = document.getElementById('searchInput');
+    const clearSearch = document.getElementById('clearSearch');
+    const countText = document.getElementById('countText');
+    const exportBtn = document.getElementById('exportBtn');
+    const importBtn = document.getElementById('importBtn');
+
+    let activeFilter = 'all';
+    let searchTerm = '';
+
+    // ---------- Utilities ----------
+    function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+    function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
+    function load(){ const raw = localStorage.getItem(STORAGE_KEY); tasks = raw ? JSON.parse(raw) : []; }
+    function formatCount(n){ return n + (n===1 ? ' task' : ' tasks'); }
+
+    // ---------- Render ----------
+    function render(){
+      listEl.innerHTML = '';
+      const filtered = tasks.filter(t => {
+        if(activeFilter === 'active' && t.done) return false;
+        if(activeFilter === 'completed' && !t.done) return false;
+        if(searchTerm && !t.title.toLowerCase().includes(searchTerm.toLowerCase())) return false;
+        return true;
+      });
+
+      if(filtered.length === 0){
+        const em = document.createElement('div');
+        em.className = 'empty';
+        em.textContent = searchTerm ? 'No tasks match your search.' : 'No tasks yet — add one above!';
+        listEl.appendChild(em);
+      } else {
+        filtered.forEach(task => {
+          const item = document.createElement('div');
+          item.className = 'task';
+          item.setAttribute('draggable', 'true');
+          item.dataset.id = task.id;
+
+          // checkbox
+          const checkbox = document.createElement('div');
+          checkbox.className = 'checkbox' + (task.done ? ' checked' : '');
+          checkbox.setAttribute('role','button');
+          checkbox.setAttribute('aria-pressed', String(task.done));
+          checkbox.title = task.done ? 'Mark as not done' : 'Mark as done';
+          checkbox.innerHTML = task.done ? '✔' : '';
+          checkbox.addEventListener('click', () => toggleDone(task.id));
+          item.appendChild(checkbox);
+
+          // title (or edit input)
+          const title = document.createElement('div');
+          title.className = 'task-title' + (task.done ? ' done' : '');
+          title.textContent = task.title;
+          title.addEventListener('dblclick', () => startEdit(task.id, title));
+          item.appendChild(title);
+
+          // actions
+          const actions = document.createElement('div');
+          actions.className = 'task-actions';
+
+          const editBtn = document.createElement('button');
+          editBtn.className = 'small-btn';
+          editBtn.title = 'Edit';
+          editBtn.innerHTML = '✎';
+          editBtn.addEventListener('click', () => startEdit(task.id, title));
+          actions.appendChild(editBtn);
+
+          const delBtn = document.createElement('button');
+          delBtn.className = 'small-btn';
+          delBtn.title = 'Delete';
+          delBtn.innerHTML = '🗑';
+          delBtn.addEventListener('click', () => removeTask(task.id));
+          actions.appendChild(delBtn);
+
+          item.appendChild(actions);
+
+          // drag & drop events
+          item.addEventListener('dragstart', (e) => {
+            dragSrcEl = item;
+            item.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            try { e.dataTransfer.setData('text/plain', task.id); } catch(e){}
+          });
+          item.addEventListener('dragend', () => {
+            item.classList.remove('dragging');
+            dragSrcEl = null;
+          });
+          item.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            const over = item;
+            if(dragSrcEl && over !== dragSrcEl){
+              const rect = over.getBoundingClientRect();
+              const midY = rect.top + rect.height/2;
+              if(e.clientY < midY) over.style.borderTop = '2px solid rgba(255,255,255,0.08)';
+              else over.style.borderBottom = '2px solid rgba(255,255,255,0.08)';
+            }
+          });
+          item.addEventListener('dragleave', () => {
+            item.style.borderTop = item.style.borderBottom = '';
+          });
+          item.addEventListener('drop', (e) => {
+            e.preventDefault();
+            item.style.borderTop = item.style.borderBottom = '';
+            const srcId = e.dataTransfer.getData('text/plain') || (dragSrcEl && dragSrcEl.dataset.id);
+            const dstId = item.dataset.id;
+            if(srcId && dstId && srcId !== dstId){
+              reorderTasks(srcId, dstId, e.clientY);
+            }
+          });
+
+          listEl.appendChild(item);
+        });
+      }
+      countText.textContent = formatCount(tasks.length);
+      save();
+    }
+
+    // ---------- Actions ----------
+    function addTask(title){
+      const txt = String(title||'').trim();
+      if(!txt) return;
+      tasks.unshift({ id: uid(), title: txt, done: false, created: Date.now() });
+      newTaskInput.value = '';
+      render();
+      newTaskInput.focus();
+    }
+    function removeTask(id){
+      tasks = tasks.filter(t => t.id !== id);
+      render();
+    }
+    function toggleDone(id){
+      tasks = tasks.map(t => t.id === id ? {...t, done: !t.done} : t);
+      render();
+    }
+    function startEdit(id, titleEl){
+      const task = tasks.find(t=>t.id===id);
+      if(!task) return;
+      // replace title with input
+      const input = document.createElement('input');
+      input.className = 'edit-input';
+      input.value = task.title;
+      titleEl.replaceWith(input);
+      input.focus();
+      // save on Enter or blur
+      const finish = (saveFlag) => {
+        if(saveFlag){
+          const v = input.value.trim();
+          if(v) tasks = tasks.map(t => t.id===id ? {...t, title: v} : t);
+        }
+        render();
+      };
+      input.addEventListener('keydown', (e)=>{
+        if(e.key === 'Enter'){ finish(true); }
+        if(e.key === 'Escape'){ finish(false); }
+      });
+      input.addEventListener('blur', ()=> finish(true));
+    }
+    function clearAll(){
+      if(!confirm('Clear all tasks? This cannot be undone.')) return;
+      tasks = [];
+      render();
+    }
+    function reorderTasks(srcId, dstId, clientY){
+      const srcIdx = tasks.findIndex(t => t.id===srcId);
+      const dstIdx = tasks.findIndex(t => t.id===dstId);
+      if(srcIdx === -1 || dstIdx === -1) return;
+      const [node] = tasks.splice(srcIdx, 1);
+      // decide insertion index based on clientY relative to dst element
+      const dstEl = document.querySelector(`[data-id="${dstId}"]`);
+      if(dstEl){
+        const rect = dstEl.getBoundingClientRect();
+        const insertBefore = clientY < rect.top + rect.height/2;
+        const newIndex = insertBefore ? dstIdx : dstIdx + 1;
+        tasks.splice(newIndex > srcIdx ? newIndex-0 : newIndex, 0, node);
+      } else {
+        tasks.splice(dstIdx, 0, node);
+      }
+      render();
+    }
+
+    // ---------- Filters & Search ----------
+    filters.forEach(btn => btn.addEventListener('click', () => {
+      filters.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeFilter = btn.dataset.filter;
+      render();
+    }));
+    searchInput.addEventListener('input', () => {
+      searchTerm = searchInput.value.trim();
+      render();
+    });
+    clearSearch.addEventListener('click', () => {
+      searchInput.value = '';
+      searchTerm = '';
+      render();
+    });
+
+    // ---------- Import/Export ----------
+    exportBtn.addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(tasks, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'tasks.json'; document.body.appendChild(a); a.click();
+      a.remove(); URL.revokeObjectURL(url);
+    });
+    importBtn.addEventListener('click', async () => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'application/json';
+      input.onchange = () => {
+        const f = input.files[0];
+        if(!f) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if(Array.isArray(data)){
+              // basic validation
+              tasks = data.map(d => ({ id: d.id || uid(), title: String(d.title||''), done: Boolean(d.done), created: d.created || Date.now() }));
+              render();
+            } else alert('Invalid file format.');
+          } catch(e){ alert('Failed to import: ' + e.message); }
+        };
+        reader.readAsText(f);
+      };
+      input.click();
+    });
+
+    // ---------- Events ----------
+    addBtn.addEventListener('click', () => addTask(newTaskInput.value));
+    newTaskInput.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter') addTask(newTaskInput.value);
+    });
+    clearAllBtn.addEventListener('click', clearAll);
+
+    // ---------- Init ----------
+    function init(){
+      load();
+      render();
+    }
+
+    // Initialize app
+    init();
+  </script>
+</body>
+</html>
